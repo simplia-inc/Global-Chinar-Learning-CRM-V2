@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { UnassignedStudents } from './UnassignedStudents';
-import { RefreshCw, Download, Printer, Plus, Wallet, Users, IndianRupee, AlertTriangle, ArrowUp, ArrowDown, History, Search } from 'lucide-react';
+import { RefreshCw, Download, Printer, Plus, Wallet, Users, IndianRupee, AlertTriangle, ArrowUp, ArrowDown, History, Search, Repeat } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import {
   feesService, money, fmtDate, monthLabel, MODE_LABEL,
-  type BatchOverviewRow, type RosterRow, type PaymentRow, type DeliveryMode, type FeeStatus, type PaymentMethod,
+  type BatchOverviewRow, type RosterRow, type PaymentRow, type TransferRow, type DeliveryMode, type FeeStatus, type PaymentMethod,
 } from '../../services/feesService';
 
 const MODE_STYLE: Record<DeliveryMode, string> = {
@@ -55,6 +55,7 @@ export const BatchFeesView: React.FC = () => {
   const [enrolOpen, setEnrolOpen] = useState(false);
   const [payRow, setPayRow] = useState<RosterRow | null>(null);
   const [historyRow, setHistoryRow] = useState<RosterRow | null>(null);
+  const [moveRow, setMoveRow] = useState<RosterRow | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -138,6 +139,9 @@ export const BatchFeesView: React.FC = () => {
         <div className="flex items-center justify-end gap-1.5">
           {(r.outstanding || 0) > 0 && r.enrollment_status !== 'withdrawn' && (
             <button type="button" onClick={() => setPayRow(r)} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md cursor-pointer"><Wallet className="w-3 h-3" />Record payment</button>
+          )}
+          {r.enrollment_status === 'active' && (
+            <button type="button" onClick={() => setMoveRow(r)} title="Move to another batch" aria-label={`Move ${r.student_name} to another batch`} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md cursor-pointer"><Repeat className="w-3 h-3" />Move batch</button>
           )}
           <button type="button" onClick={() => setHistoryRow(r)} title="Payment history" aria-label={`Payment history for ${r.student_name}`} className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"><History className="w-4 h-4" /></button>
         </div>
@@ -295,6 +299,8 @@ export const BatchFeesView: React.FC = () => {
         defaultBatchId={batchId !== 'all' ? batchId : ''} onDone={async (m) => { setEnrolOpen(false); await done(m); }} />
       <PayModal row={payRow} onClose={() => setPayRow(null)} onDone={async (m) => { setPayRow(null); await done(m); }} />
       <HistoryModal row={historyRow} onClose={() => setHistoryRow(null)} onChanged={async (m) => { await done(m); }} />
+      <MoveBatchModal row={moveRow} batches={allBatches.length ? allBatches : batches}
+        onClose={() => setMoveRow(null)} onDone={async (m) => { setMoveRow(null); await done(m); }} />
     </div>
   );
 };
@@ -434,6 +440,88 @@ const HistoryModal: React.FC<{ row: RosterRow | null; onClose: () => void; onCha
         </ul>
       )}
       <p className="mt-4 text-[11px] text-slate-400">Payments are never deleted. A mistake is corrected with a reversal that stays on record.</p>
+    </Modal>
+  );
+};
+
+const MoveBatchModal: React.FC<{ row: RosterRow | null; batches: BatchOverviewRow[]; onClose: () => void; onDone: (msg: string) => void }> = ({ row, batches, onClose, onDone }) => {
+  const [target, setTarget] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [history, setHistory] = useState<TransferRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  useEffect(() => {
+    setTarget(''); setReason(''); setErr(null);
+    if (!row) { setHistory([]); return; }
+    setHistoryLoading(true);
+    feesService.transferHistory(row.student_id).then(setHistory).catch(() => setHistory([])).finally(() => setHistoryLoading(false));
+  }, [row]);
+
+  if (!row) return null;
+
+  // Any planned/ongoing batch other than the one the student is in right now.
+  const options = batches.filter((b) => b.batch_id !== row.batch_id && (b.status === 'planned' || b.status === 'ongoing'))
+    .sort((a, b) => (a.start_date || '9999').localeCompare(b.start_date || '9999'));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!target) { setErr('Choose the batch to move the student into.'); return; }
+    setBusy(true); setErr(null);
+    const toBatch = batches.find((b) => b.batch_id === target);
+    try {
+      await feesService.moveBatch(row.enrollment_id, target, reason.trim());
+      onDone(`${row.student_name} was moved to ${toBatch?.name || 'the new batch'}.`);
+    } catch (e2) { setErr((e2 as Error).message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal isOpen={!!row} onClose={onClose} title="Move to another batch" subtitle={`${row.student_name} · currently in ${row.batch_name}`} maxWidth="xl">
+      {err && <div role="alert" className="mb-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">{err}</div>}
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1" htmlFor="move-target-batch">Move to</label>
+          <select id="move-target-batch" required value={target} onChange={(e) => setTarget(e.target.value)} className={input}>
+            <option value="">Select a batch…</option>
+            {options.map((b) => (
+              <option key={b.batch_id} value={b.batch_id}>
+                {b.name} · {MODE_LABEL[b.delivery_mode]} · {monthLabel(b.start_date)}{b.seats_left !== null ? ` · ${b.seats_left} seats left` : ''}
+              </option>
+            ))}
+          </select>
+          {options.length === 0 && <p className="mt-1 text-[11px] text-amber-700">No other open batch is available right now.</p>}
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1" htmlFor="move-reason">Reason (optional)</label>
+          <input id="move-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. schedule conflict, parent request, batch full"
+            className={input} />
+        </div>
+        <p className="text-[11px] text-slate-400">
+          The student's current attendance, invoices and payments stay linked to {row.batch_name}. The agreed fee and discount carry over to
+          the new batch; adjust them afterwards from Manage fees if needed.
+        </p>
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm border border-slate-200 rounded-lg cursor-pointer">Cancel</button>
+          <button disabled={busy || options.length === 0} className="px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-lg disabled:opacity-50 cursor-pointer">{busy ? 'Moving…' : 'Move student'}</button>
+        </div>
+      </form>
+
+      <div className="mt-6 border-t border-slate-100 pt-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Transfer history</h3>
+        {historyLoading ? <div className="h-12 bg-slate-100 rounded animate-pulse" /> : history.length === 0 ? (
+          <p className="text-xs text-slate-400">No prior batch transfers for this student.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 text-xs">
+            {history.map((t) => (
+              <li key={t.transfer_id} className="py-2">
+                <span className="text-slate-700">{t.from_batch_name || '—'} <Repeat className="inline w-3 h-3 mx-1 text-slate-400" /> {t.to_batch_name}</span>
+                <div className="mt-0.5 text-slate-400">{fmtDate(t.moved_at)}{t.moved_by_name ? ` · by ${t.moved_by_name}` : ''}{t.reason ? ` · ${t.reason}` : ''}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </Modal>
   );
 };

@@ -23,6 +23,10 @@ export interface PaymentRow {
   id: string; invoice_number: string; entry_type: 'payment' | 'reversal'; amount: number; method: string;
   reference_number: string | null; payment_date: string; notes: string | null; reversal_reason: string | null; is_reversed: boolean;
 }
+export interface TransferRow {
+  transfer_id: string; moved_at: string; from_batch_name: string | null; to_batch_name: string;
+  reason: string | null; moved_by_name: string | null;
+}
 
 export interface StudentFeeRow {
   student_id: string; student_code: string | null; full_name: string; phone: string | null; student_status: string; admission_date: string | null;
@@ -99,6 +103,18 @@ export const feesService = {
     const db = getSupabaseClient(); if (!db) throw new Error('Supabase is not configured.');
     const { error } = await db.rpc('assign_student_to_batch', { p_student: studentId, p_batch: batchId });
     if (error) throw fail(error);
+  },
+  async moveBatch(enrollmentId: string, newBatchId: string, reason: string): Promise<string> {
+    const db = getSupabaseClient(); if (!db) throw new Error('Supabase is not configured.');
+    const { data, error } = await db.rpc('move_student_batch', { p_enrollment: enrollmentId, p_new_batch: newBatchId, p_reason: reason || null });
+    if (error) throw fail(error);
+    return data as string;
+  },
+  async transferHistory(studentId: string): Promise<TransferRow[]> {
+    const db = getSupabaseClient(); if (!db) throw new Error('Supabase is not configured.');
+    const { data, error } = await db.rpc('student_batch_history', { p_student: studentId });
+    if (error) throw fail(error);
+    return (data || []) as TransferRow[];
   },
   async setStudentFee(studentId: string, total: number, discount: number, notes: string): Promise<void> {
     const db = getSupabaseClient(); if (!db) throw new Error('Supabase is not configured.');
