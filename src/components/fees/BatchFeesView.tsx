@@ -89,8 +89,9 @@ export const BatchFeesView: React.FC = () => {
   }, [rows, search, sortKey, sortDir]);
 
   const totals = useMemo(() => {
-    const t = { students: visibleRows.length, net: 0, paid: 0, due: 0 };
-    visibleRows.forEach((r) => { t.net += r.net_fee || 0; t.paid += r.paid || 0; t.due += r.outstanding || 0; });
+    const counted = visibleRows.filter((r) => r.enrollment_status !== 'transferred');
+    const t = { students: counted.length, net: 0, paid: 0, due: 0 };
+    counted.forEach((r) => { t.net += r.net_fee || 0; t.paid += r.paid || 0; t.due += r.outstanding || 0; });
     return t;
   }, [visibleRows]);
 
@@ -272,12 +273,13 @@ export const BatchFeesView: React.FC = () => {
               </tr></thead>
               {grouped ? groups.map((g) => {
                 const first = g.rows[0];
-                const sum = g.rows.reduce((a, r) => ({ net: a.net + (r.net_fee || 0), paid: a.paid + (r.paid || 0), due: a.due + (r.outstanding || 0) }), { net: 0, paid: 0, due: 0 });
+                const counted = g.rows.filter((r) => r.enrollment_status !== 'transferred');
+                const sum = counted.reduce((a, r) => ({ net: a.net + (r.net_fee || 0), paid: a.paid + (r.paid || 0), due: a.due + (r.outstanding || 0) }), { net: 0, paid: 0, due: 0 });
                 return (
                   <tbody key={g.key} className="divide-y divide-slate-100 border-t border-slate-200 break-inside-avoid">
                     <tr className="bg-slate-50">
                       <td colSpan={2} className="py-2.5 px-3"><div className="flex flex-wrap items-center gap-2"><span className="font-bold text-slate-900">{first.batch_name}</span><ModeBadge mode={first.delivery_mode} />
-                        <span className="text-[11px] text-slate-500">{first.batch_code || ''}{first.course_name ? ` · ${first.course_name}` : ''} · starts {fmtDate(first.batch_start)} · {g.rows.length} student{g.rows.length === 1 ? '' : 's'}</span></div></td>
+                        <span className="text-[11px] text-slate-500">{first.batch_code || ''}{first.course_name ? ` · ${first.course_name}` : ''} · starts {fmtDate(first.batch_start)} · {counted.length} student{counted.length === 1 ? '' : 's'}</span></div></td>
                       <td className="py-2.5 px-3 text-right tabular-nums font-semibold">{money(sum.net)}</td><td className="py-2.5 px-3 text-right tabular-nums font-semibold text-emerald-700">{money(sum.paid)}</td>
                       <td className={`py-2.5 px-3 text-right tabular-nums font-semibold ${sum.due > 0 ? 'text-rose-600' : 'text-slate-400'}`}>{money(sum.due)}</td><td colSpan={3} />
                     </tr>
