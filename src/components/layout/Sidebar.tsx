@@ -10,12 +10,13 @@ import {
   Sheet,
   Wallet,
   Layers,
+  Award,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { BrandLogo } from '../common/BrandLogo';
 import { RoleBadge } from '../common/Badge';
 
-export type NavTab = 'dashboard' | 'leads' | 'students' | 'courses' | 'team' | 'batches' | 'fees' | 'sheets' | 'settings';
+export type NavTab = 'dashboard' | 'leads' | 'students' | 'courses' | 'team' | 'batches' | 'fees' | 'assessments' | 'sheets' | 'settings';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -70,6 +71,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     // Batch-wise fees and payments are finance data: Admin and Super Admin only
     if (role === 'super_admin' || role === 'admin') {
       items.push({ id: 'fees' as NavTab, label: 'Batch Fees', icon: Wallet });
+    }
+
+    // Assessments & certificates are managed by school admins.
+    if (role === 'super_admin' || role === 'admin') {
+      items.push({ id: 'assessments' as NavTab, label: 'Assessments & Certificates', icon: Award });
     }
 
     // Google Sheets lead sync is restricted to Admin and Super Admin

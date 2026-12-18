@@ -14,6 +14,9 @@ import { SettingsView } from './components/settings/SettingsView';
 import { BrandLogo } from './components/common/BrandLogo';
 import { FeesView } from './components/fees/FeesView';
 import { SheetsIntegrationView } from './components/sheets/SheetsIntegrationView';
+import { AssessmentsView } from './components/certificates/AssessmentsView';
+import { StudentPortalPage } from './components/public/StudentPortalPage';
+import { VerifyCertificatePage } from './components/public/VerifyCertificatePage';
 import { LeadFormModal } from './components/leads/LeadFormModal';
 import { LeadDetailsModal } from './components/leads/LeadDetailsModal';
 import type { Lead } from './types/database';
@@ -109,6 +112,8 @@ const MainApp: React.FC = () => {
         return isAdminRole || role === 'trainer' ? <BatchesView /> : dashboard('batches-denied');
       case 'fees':
         return isAdminRole ? <FeesView key={`fees-${refreshKey}`} openStudentId={feeStudentId} onOpenedStudent={() => setFeeStudentId(null)} /> : dashboard('fees-denied');
+      case 'assessments':
+        return isAdminRole ? <AssessmentsView /> : dashboard('assessments-denied');
       case 'sheets':
         return isAdminRole ? <SheetsIntegrationView onViewLeadById={handleViewLeadById} /> : dashboard('sheets-denied');
       case 'settings':
@@ -153,6 +158,19 @@ const MainApp: React.FC = () => {
 };
 
 export default function App() {
+  // Two public, no-login routes: a student's personal status link, and public certificate
+  // verification. Handled here, before AuthProvider/the staff login wall, since neither needs
+  // (or should have) a staff session -- both are gated entirely by their own token.
+  const path = typeof window !== 'undefined' ? window.location.pathname : '';
+  const studentMatch = path.match(/^\/my\/([^/]+)\/?$/);
+  if (studentMatch) {
+    return <StudentPortalPage token={decodeURIComponent(studentMatch[1])} />;
+  }
+  const verifyMatch = path.match(/^\/verify\/([^/]+)\/?$/);
+  if (verifyMatch) {
+    return <VerifyCertificatePage token={decodeURIComponent(verifyMatch[1])} />;
+  }
+
   return (
     <AuthProvider>
       <MainApp />
