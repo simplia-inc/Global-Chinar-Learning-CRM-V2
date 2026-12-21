@@ -150,6 +150,18 @@ export const academicsService = {
     if (error) throw fail(error);
     return `${window.location.origin}/my/${token}`;
   },
+  async bulkCreateStudentAccessLinks(studentIds: string[]): Promise<Record<string, string>> {
+    const db = getSupabaseClient(); if (!db) throw new Error('Supabase is not configured.');
+    const tokens = await Promise.all(studentIds.map(async (id) => {
+      const token = randomToken();
+      return { student_id: id, token_hash: await sha256Hex(token), token };
+    }));
+    const { error } = await db.from('student_access_tokens').insert(tokens.map(({ student_id, token_hash }) => ({ student_id, token_hash })));
+    if (error) throw fail(error);
+    const out: Record<string, string> = {};
+    tokens.forEach((t) => { out[t.student_id] = `${window.location.origin}/my/${t.token}`; });
+    return out;
+  },
   async revokeStudentAccessLinks(studentId: string): Promise<void> {
     const db = getSupabaseClient(); if (!db) throw new Error('Supabase is not configured.');
     const { error } = await db.from('student_access_tokens').update({ revoked: true }).eq('student_id', studentId).eq('revoked', false);

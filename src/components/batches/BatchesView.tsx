@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Plus, RefreshCw, Users, Clock, MapPin, Video, Pencil, X } from 'lucide-react';
+import { CalendarDays, Plus, RefreshCw, Users, Clock, MapPin, Video, Pencil, X, MessageCircle } from 'lucide-react';
 import { getSupabaseClient } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Modal } from '../common/Modal';
 import { feesService, money, fmtDate, monthLabel, MODE_LABEL, type BatchOverviewRow, type DeliveryMode } from '../../services/feesService';
+import { SendLinksModal } from '../certificates/SendLinksModal';
 
 type BatchStatus = 'planned' | 'ongoing' | 'completed' | 'cancelled';
 interface BatchExtra { id: string; schedule_text: string | null; room_or_link: string | null; notes: string | null }
@@ -44,6 +45,7 @@ export const BatchesView: React.FC = () => {
   const [assigned, setAssigned] = useState<Trainer[]>([]);
   const [addTrainer, setAddTrainer] = useState('');
   const [saving, setSaving] = useState(false);
+  const [linksBatch, setLinksBatch] = useState<BatchOverviewRow | null>(null);
 
   const load = useCallback(async () => {
     const db = getSupabaseClient();
@@ -201,6 +203,7 @@ export const BatchesView: React.FC = () => {
                   {admin && (
                     <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
                       <button type="button" onClick={() => void openEdit(b)} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50 cursor-pointer"><Pencil className="h-3 w-3" />Edit</button>
+                      <button type="button" onClick={() => setLinksBatch(b)} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50 cursor-pointer"><MessageCircle className="h-3 w-3" />Send assessment links</button>
                       {(['planned', 'ongoing', 'completed', 'cancelled'] as const).filter((s) => s !== b.status).map((s) => (
                         <button key={s} type="button" onClick={() => void changeStatus(b, s)} className="rounded-md border px-2.5 py-1.5 text-xs capitalize hover:bg-slate-50 cursor-pointer">Mark {s}</button>))}
                     </div>
@@ -246,6 +249,8 @@ export const BatchesView: React.FC = () => {
             <button disabled={saving} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer">{saving ? 'Saving…' : editingId ? 'Save changes' : 'Create batch'}</button></div>
         </form>
       </Modal>
+
+      <SendLinksModal batchId={linksBatch?.batch_id || null} batchName={linksBatch?.name || ''} courseName={linksBatch?.course_name || null} onClose={() => setLinksBatch(null)} />
     </div>
   );
 };
