@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Users, UserPlus, PhoneCall, Clock, AlertTriangle, Award, CheckCircle2, GraduationCap, UserCheck, Layers,
-  CalendarCheck, CalendarDays, ClipboardCheck, IndianRupee, Wallet, RefreshCw, AlertCircle, ArrowUpRight, Check,
+  CalendarCheck, CalendarDays, ClipboardCheck, IndianRupee, Wallet, RefreshCw, AlertCircle, ArrowUpRight, Check, Banknote,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { dashboardService } from '../../services/dashboardService';
@@ -187,9 +187,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onViewLeadById, on
         <div>
           <SectionTitle>Finance</SectionTitle>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Kpi label="Fees collected" value={money(d?.fees?.collected_total ?? 0)} hint="All time, net of reversals" icon={IndianRupee} tone="teal" loading={loading} />
+            <Kpi label="Total fee to be collected" value={money(d?.fees?.total_fee ?? 0)} hint="Agreed fee across every student" icon={Banknote} tone="indigo" loading={loading} />
+            <Kpi label="Collected amount" value={money(d?.fees?.collected_total ?? 0)} hint="All time, net of reversals" icon={IndianRupee} tone="teal" loading={loading} />
             <Kpi label="Collected this month" value={money(d?.fees?.collected_month ?? 0)} icon={Wallet} tone="gold" loading={loading} />
-            <Kpi label="Outstanding fees" value={money(d?.fees?.outstanding ?? 0)} hint="Open invoices" icon={AlertTriangle} tone={d?.fees && d.fees.outstanding > 0 ? 'rose' : 'slate'} loading={loading} />
           </div>
 
           <div className="mt-4">

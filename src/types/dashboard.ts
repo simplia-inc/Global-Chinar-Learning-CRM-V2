@@ -17,7 +17,7 @@ export interface DashboardOverview {
   upcoming_classes: Array<{ id: string; title: string; starts_at: string; ends_at: string; batch_name: string; trainer_name: string | null }>;
   lead_sources: Array<{ source: string; count: number }>;
   // Present for Admin / Super Admin only.
-  fees?: { collected_total: number; collected_month: number; outstanding: number };
+  fees?: { total_fee: number; collected_total: number; collected_month: number; outstanding: number };
   recent_payments?: Array<{ id: string; amount: number; entry_type: 'payment' | 'reversal'; method: string; payment_date: string; student_name: string; invoice_number: string }>;
   employee_performance?: Array<{ id: string; full_name: string | null; total: number; converted: number; open: number; overdue_followups: number }>;
 }
