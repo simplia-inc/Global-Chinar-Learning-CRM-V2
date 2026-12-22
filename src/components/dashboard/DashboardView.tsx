@@ -6,6 +6,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { dashboardService } from '../../services/dashboardService';
 import { leadService } from '../../services/leadService';
+import { feesService, type BatchOverviewRow } from '../../services/feesService';
 import type { DashboardOverview } from '../../types/dashboard';
 import { RoleBadge, StatusBadge, PriorityBadge } from '../common/Badge';
 import type { NavTab } from '../layout/Sidebar';
@@ -93,6 +94,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onViewLeadById, on
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [completing, setCompleting] = useState<string | null>(null);
+  const [batchFees, setBatchFees] = useState<BatchOverviewRow[] | null>(null);
+  const [batchFeesLoading, setBatchFeesLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,7 +106,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onViewLeadById, on
     setLoading(false);
   }, []);
 
+  const loadBatchFees = useCallback(async () => {
+    setBatchFeesLoading(true);
+    try { setBatchFees(await feesService.overview({})); } catch { /* shown as empty state below */ } finally { setBatchFeesLoading(false); }
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (role === 'super_admin' || role === 'admin') void loadBatchFees(); }, [role, loadBatchFees]);
 
   const completeFollowUp = async (id: string) => {
     setCompleting(id);
@@ -181,6 +190,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onViewLeadById, on
             <Kpi label="Fees collected" value={money(d?.fees?.collected_total ?? 0)} hint="All time, net of reversals" icon={IndianRupee} tone="teal" loading={loading} />
             <Kpi label="Collected this month" value={money(d?.fees?.collected_month ?? 0)} icon={Wallet} tone="gold" loading={loading} />
             <Kpi label="Outstanding fees" value={money(d?.fees?.outstanding ?? 0)} hint="Open invoices" icon={AlertTriangle} tone={d?.fees && d.fees.outstanding > 0 ? 'rose' : 'slate'} loading={loading} />
+          </div>
+
+          <div className="mt-4">
+            <Card title="Fees by batch" subtitle="Total fee, collected and outstanding for each batch, highest outstanding first"
+              action={<button type="button" onClick={() => onNavigate('fees')} className="text-xs font-semibold text-teal-700 hover:text-teal-900 inline-flex items-center gap-1 cursor-pointer">Manage in Fees <ArrowUpRight className="w-3.5 h-3.5" /></button>}>
+              {batchFeesLoading ? <Skeleton /> : !batchFees || batchFees.length === 0 ? (
+                <Empty icon={IndianRupee} title="No batches yet" text="Fee totals per batch will appear here once students are enrolled." />
+              ) : (
+                <div className="overflow-x-auto -mx-5">
+                  <table className="w-full text-xs min-w-[640px]">
+                    <thead><tr className="text-left text-[10px] uppercase tracking-wide text-slate-400">
+                      <th className="px-5 pb-2 font-semibold">Batch</th>
+                      <th className="pb-2 font-semibold text-right">Total fee</th>
+                      <th className="pb-2 font-semibold text-right">Collected</th>
+                      <th className="pr-5 pb-2 font-semibold text-right">Outstanding</th>
+                    </tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[...batchFees].sort((a, b) => (b.outstanding || 0) - (a.outstanding || 0)).map((b) => (
+                        <tr key={b.batch_id} className="hover:bg-slate-50">
+                          <td className="px-5 py-2.5">
+                            <div className="font-semibold text-slate-900">{b.name}</div>
+                            <div className="text-[11px] text-slate-400">{b.course_name || '—'} · {b.enrolled} student{b.enrolled === 1 ? '' : 's'}</div>
+                          </td>
+                          <td className="py-2.5 text-right text-slate-700">{money(b.net_fee_total || 0)}</td>
+                          <td className="py-2.5 text-right text-emerald-700">{money(b.collected || 0)}</td>
+                          <td className={`pr-5 py-2.5 text-right font-semibold ${(b.outstanding || 0) > 0 ? 'text-rose-700' : 'text-slate-400'}`}>{money(b.outstanding || 0)}</td>
+                        </tr>
+                      ))}
+                      <tr className="bg-slate-50 font-semibold">
+                        <td className="px-5 py-2.5 text-slate-700">Total · {batchFees.length} batch{batchFees.length === 1 ? '' : 'es'}</td>
+                        <td className="py-2.5 text-right text-slate-900">{money(batchFees.reduce((s, b) => s + (b.net_fee_total || 0), 0))}</td>
+                        <td className="py-2.5 text-right text-emerald-800">{money(batchFees.reduce((s, b) => s + (b.collected || 0), 0))}</td>
+                        <td className="pr-5 py-2.5 text-right text-rose-800">{money(batchFees.reduce((s, b) => s + (b.outstanding || 0), 0))}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
           </div>
         </div>
       )}
